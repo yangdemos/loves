@@ -157,22 +157,27 @@ document.addEventListener('DOMContentLoaded', function() {
   const letterCloseBottom = document.getElementById('letter-sheet-close-bottom');
 
   if (letterBody && letterPage && LOVE_DATA.letter) {
-    // Parse each letter line into tokens: {tag: 'heading'|'chapter'|'para', segs:[{text,bold}]}
-    // "## " prefix marks a chapter title; "**text**" marks bold emphasis (from letter.docx Strong style).
+    // Parse each letter line into tokens: {tag: 'heading'|'chapter'|'signoff'|'para', segs:[{text,bold}]}
+    // Numbered full-width chapter prefixes mark titles; **text** marks bold emphasis.
+    function escapeLetterHtml(value) {
+      return String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
     const tokens = [];
     LOVE_DATA.letter.forEach(function(line, idx) {
       let tag = 'para';
       let text = line;
       if (idx === 0) {
         tag = 'heading';
-      } else if (line.indexOf('## ') === 0) {
+      } else if (/^\d{2}｜/.test(line.trim())) {
         tag = 'chapter';
-        text = line.slice(3);
+      } else if (/^——\s*/.test(line.trim())) {
+        tag = 'signoff';
       }
       const segs = [];
       text.split('**').forEach(function(part, i) {
         if (!part) return;
-        segs.push({ text: part, bold: (i % 2 === 1) });
+        segs.push({ text: escapeLetterHtml(part), bold: (i % 2 === 1) });
       });
       if (segs.length) tokens.push({ tag: tag, segs: segs });
     });
@@ -186,7 +191,8 @@ document.addEventListener('DOMContentLoaded', function() {
           inner += seg.bold ? '<strong>' + seg.text + '</strong>' : seg.text;
         });
         const cls = tok.tag === 'heading' ? 'letter-heading'
-                  : tok.tag === 'chapter' ? 'letter-chapter' : '';
+                  : tok.tag === 'chapter' ? 'letter-chapter'
+                  : tok.tag === 'signoff' ? 'letter-signoff' : '';
         html += cls ? '<div class="' + cls + '">' + inner + '</div>'
                     : '<p>' + inner + '</p>';
       });
